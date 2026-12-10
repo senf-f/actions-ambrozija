@@ -2,10 +2,13 @@ name: run temp_scraper.py
 
 on:
   schedule:
-    # 18:05 local time in Croatia (17:05 in CET). GitHub can delay this by
-    # hours, which is fine: tx.xml holds a whole day's maximum and each row is
-    # filed under the feed's own date, so the run time does not change the data.
-    - cron: '5 16 * * *'
+    # Two runs a day. The evening publish of tx.xml lists only ~40 of ~65
+    # stations (Pula is missing until the next morning), so the morning run
+    # re-reads the same day's feed and fills the gaps. Rows are keyed by
+    # (station, date) and replaced, so running twice never duplicates.
+    # GitHub can delay either run by hours.
+    - cron: '5 16 * * *'  # 17:05 CET: most stations, previous publish if early
+    - cron: '5 7 * * *'   # 08:05 CET: complete feed for the previous day
   workflow_dispatch:
 
 jobs:

@@ -57,6 +57,16 @@ def parse_tmax(xml_text):
     return iso_date, termin, rows
 
 
+
+def missing_stations(rows):
+    """Configured air stations with no reading in the parsed feed.
+
+    The evening publish of tx.xml lists only part of the stations (Pula among the
+    missing ones); the rest are added by the next morning.
+    """
+    found = {station for station, _, _ in rows}
+    return [station for station in AIR_STATIONS if station not in found]
+
 def parse_sea(xml_text):
     """Parse more_n.xml, which holds every measurement hour of the day at once.
 
@@ -85,13 +95,16 @@ def parse_sea(xml_text):
 def main():
     conn = db_handler.setup_db()
     try:
-        # A daily maximum does not depend on when we run, so a late run is
-        # harmless as long as the row is filed under the feed's own date.
+        # Rows are filed under the feed's own date and replace earlier ones, so a
+        # later run of the same feed only fills in stations that were missing.
         date, termin, rows = parse_tmax(fetch_xml(TMAX_URL))
         for station, city, temp in rows:
             db_handler.insert(conn, "air_temp_data", station=station, city=city,
                               temp_c=temp, hour=termin, date=date)
         print(f"[air max] {date} (termin {termin}h): stored {len(rows)} station(s)")
+        missing = missing_stations(rows)
+        if missing:
+            print(f"[air max] {date}: not in the feed yet: {', '.join(missing)}")
 
         date, hour, rows = parse_sea(fetch_xml(SEA_URL))
         for station, temp in rows:

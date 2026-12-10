@@ -1,4 +1,8 @@
-from src.temp_scraper import parse_tmax, parse_sea
+from pathlib import Path
+
+from src.temp_scraper import missing_stations, parse_tmax, parse_sea
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 TMAX = """<?xml version="1.0" encoding="UTF-8"?>
 <maksimalnatemperatura>
@@ -57,3 +61,18 @@ def test_parse_sea_picks_07_column_after_dst_ends():
     date, hour, rows = parse_sea(winter)
     assert (date, hour) == ("2026-10-25", "07")
     assert rows == [("Split", 26.4)]
+
+
+def test_evening_feed_lacks_pula_and_says_so():
+    # Real tx.xml fetched 2026-12-09 21:00 UTC: the evening publish lists only ~40 of
+    # ~65 stations. Pula is added by the next morning, so a single evening run loses it.
+    xml = (FIXTURES / "tx_evening_partial.xml").read_bytes()
+    date, _, rows = parse_tmax(xml)
+    assert date == "2026-12-09"
+    assert "Pula" not in {city for _, city, _ in rows}
+    assert missing_stations(rows) == ["Pula"]
+
+
+def test_missing_stations_empty_when_all_present():
+    _, _, rows = parse_tmax(TMAX)
+    assert "Zagreb-Maksimir" not in missing_stations(rows)
